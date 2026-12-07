@@ -82,6 +82,7 @@ class MainActivity : ComponentActivity() {
     private lateinit var status: TextView
     private lateinit var storage: TextView
     private lateinit var btnRec: Button
+    private lateinit var btnPause: Button
     private lateinit var btnTest: Button
     private lateinit var spinner: Spinner
     private lateinit var boxes: LinearLayout
@@ -98,6 +99,8 @@ class MainActivity : ComponentActivity() {
     private var videoCapture: VideoCapture<Recorder>? = null
     private var recording: Recording? = null
     private var startMs = 0L
+    private var pausedTotal = 0L
+    private var pausedAt = 0L
     private var qualities: List<Quality> = emptyList()
     private var selectedQuality: Quality = Quality.FHD
 
@@ -113,7 +116,8 @@ class MainActivity : ComponentActivity() {
     private val ticker = object : Runnable {
         override fun run() {
             if (recording != null) {
-                val s = (SystemClock.elapsedRealtime() - startMs) / 1000
+                val s = elapsedMs() / 1000
+                timer.setTextColor(if (pausedAt != 0L) Color.YELLOW else Color.RED)
                 timer.text = String.format(Locale.US, "%02d:%02d", s / 60, s % 60)
             }
             updateInfo()
@@ -134,6 +138,7 @@ class MainActivity : ComponentActivity() {
         status = findViewById(R.id.status)
         storage = findViewById(R.id.storage)
         btnRec = findViewById(R.id.btnRec)
+        btnPause = findViewById(R.id.btnPause)
         btnTest = findViewById(R.id.btnTest)
         spinner = findViewById(R.id.spinnerQuality)
         boxes = findViewById(R.id.boxes)
@@ -152,6 +157,13 @@ class MainActivity : ComponentActivity() {
             else -> Quality.FHD
         }
 
+        btnRec.background = rounded("#E53935")
+        btnRec.setTextColor(Color.WHITE)
+        btnRec.text = "● Gravar"
+        btnPause.background = rounded("#555555")
+        btnPause.setTextColor(Color.WHITE)
+        setPauseEnabled(false)
+        btnPause.setOnClickListener { togglePause() }
         btnRec.setOnClickListener { if (recording == null) startRecording() else stopRecording() }
         btnTest.setOnClickListener { testConcurrentCameras() }
 
@@ -416,7 +428,7 @@ class MainActivity : ComponentActivity() {
         val dir = getExternalFilesDir(null) ?: filesDir
         val free = StatFs(dir.path).availableBytes
         val bps = bytesPerSec(selectedQuality).coerceAtLeast(1L)
-        val elapsed = if (recording != null) (SystemClock.elapsedRealtime() - startMs) / 1000 else 0L
+        val elapsed = if (recording != null) elapsedMs() / 1000 else 0L
         // Considera os 2 arquivos + temporários (~3x o tamanho do vídeo original)
         val remain = (free - 2 * bps * elapsed) / (3 * bps)
         storage.text = String.format(
@@ -446,12 +458,53 @@ class MainActivity : ComponentActivity() {
             }
         }
         startMs = SystemClock.elapsedRealtime()
-        btnRec.text = "Parar"
+        pausedTotal = 0L
+        pausedAt = 0L
+        btnPause.text = "⏸ Pausar"
+        setPauseEnabled(true)
+        btnRec.text = "■ Parar"
         status.text = "Gravando..."
     }
 
+    private fun rounded(hex: String) = GradientDrawable().apply {
+        setColor(Color.parseColor(hex))
+        cornerRadius = dp(28).toFloat()
+    }
+
+    private fun setPauseEnabled(on: Boolean) {
+        btnPause.isEnabled = on
+        btnPause.alpha = if (on) 1f else 0.4f
+    }
+
+    private fun elapsedMs(): Long {
+        val now = SystemClock.elapsedRealtime()
+        val cur = if (pausedAt != 0L) now - pausedAt else 0L
+        return now - startMs - pausedTotal - cur
+    }
+
+    private fun togglePause() {
+        val r = recording ?: return
+        if (pausedAt != 0L) {
+            r.resume()
+            pausedTotal += SystemClock.elapsedRealtime() - pausedAt
+            pausedAt = 0L
+            btnPause.text = "⏸ Pausar"
+            status.text = "Gravando..."
+        } else {
+            r.pause()
+            pausedAt = SystemClock.elapsedRealtime()
+            btnPause.text = "▶ Continuar"
+            status.text = "Gravação pausada"
+        }
+    }
+
     private fun finishUi() {
-        btnRec.text = "Gravar"
+        pausedTotal = 0L
+        pausedAt = 0L
+        btnPause.text = "⏸ Pausar"
+        setPauseEnabled(false)
+        timer.setTextColor(Color.WHITE)
+        btnRec.text = "● Gravar"
         btnRec.isEnabled = true
         timer.text = "00:00"
         spinner.isEnabled = true
@@ -461,6 +514,7 @@ class MainActivity : ComponentActivity() {
     private fun stopRecording() {
         recording?.stop()
         btnRec.isEnabled = false
+        setPauseEnabled(false)
         status.text = "Finalizando..."
     }
 
