@@ -103,20 +103,35 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:gravity="center_vertical"
         android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnPause"
+            android:layout_width="0dp"
+            android:layout_height="56dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:text="⏸ Pausar"
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnRec"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="Gravar" />
+            android:layout_height="56dp"
+            android:layout_weight="1.6"
+            android:text="● Gravar"
+            android:textSize="16sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnTest"
             android:layout_width="0dp"
-            android:layout_height="wrap_content"
+            android:layout_height="56dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
-            android:text="Testar 2 câmeras" />
+            android:text="Testar 2 câmeras"
+            android:textSize="11sp" />
     </LinearLayout>
 </LinearLayout>
